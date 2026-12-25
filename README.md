@@ -9,16 +9,16 @@ Git. kagent itself keeps schedules in its database, where only its UI and API ch
 apiVersion: kagent.m.crossplane.io/v1alpha1
 kind: Schedule
 metadata:
-  name: morning-report
+  name: restart-check
   namespace: agents
 spec:
   forProvider:
     agentName: helper
-    cron: 0 7 * * 1-5
-    timeZone: Europe/Copenhagen
-    prompt: Summarize what happened in the cluster since yesterday.
-    executionTimeout: 1h
+    cron: 0 * * * *
+    prompt: Find out why pods restarted in the last hour.
 ```
+
+[`examples/schedule.yaml`](examples/schedule.yaml) also sets a time zone and a timeout.
 
 ## Install
 
@@ -53,7 +53,7 @@ namespace can run every `Agent` there, with any prompt.
   its ID and its past runs. To only compare it first, set `spec.managementPolicies: ["Observe"]`:
   `status.atProvider.differs` then names the fields that differ.
 - **Changes made by hand.** The provider compares every schedule every five minutes and corrects it.
-- **Pause.** Set `paused: true`. No new run starts, and a run in progress goes on.
+- **Pause.** Set `paused: true`. No new scheduled run starts, and a run in progress goes on.
 - **Another Agent.** `agentName` cannot change, because kagent never moves a schedule. Create a new
   `Schedule` with another name and delete the old one.
 - **Delete.** Deleting the `Schedule` deletes it in kagent too. To keep it there, first set
