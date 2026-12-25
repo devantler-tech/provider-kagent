@@ -45,7 +45,8 @@ spec:
           A Schedule runs a kagent Agent of its own namespace on a cron schedule.
           kagent knows it by the name in the crossplane.io/external-name annotation,
           which defaults to the resource's name. A schedule that already has that name
-          and Agent is adopted with its ID and its runs. The provider calls kagent
+          and Agent is adopted with its ID and its runs. Changing the annotation later
+          is an error. The provider calls kagent
           without credentials, so spec.providerConfigRef is not used.
         properties:
           apiVersion:
@@ -87,16 +88,18 @@ spec:
                     minLength: 9
                     type: string
                   executionTimeout:
-                    default: 15m
-                    description: ExecutionTimeout is how long a run may take before
-                      kagent cancels it.
+                    description: |-
+                      ExecutionTimeout is how long a run may take before kagent cancels it.
+                      If you leave it out, a new schedule uses 15m and an existing one keeps
+                      its own.
                     type: string
                     x-kubernetes-validations:
                     - message: spec.forProvider.executionTimeout must be positive
                       rule: duration(self) > duration('0s')
                   paused:
-                    default: false
-                    description: Paused stops new runs without deleting the schedule.
+                    description: |-
+                      Paused stops new runs without deleting the schedule. If you leave it
+                      out, a new schedule runs and an existing one stays as it is.
                     type: boolean
                   prompt:
                     description: Prompt is what each run asks the Agent. Never put
@@ -106,8 +109,10 @@ spec:
                     pattern: \S
                     type: string
                   timeZone:
-                    default: UTC
-                    description: TimeZone is the IANA time zone of cron, such as Europe/Copenhagen.
+                    description: |-
+                      TimeZone is the IANA time zone of cron, such as Europe/Copenhagen.
+                      If you leave it out, a new schedule uses UTC and an existing one keeps
+                      its own.
                     maxLength: 253
                     minLength: 1
                     type: string

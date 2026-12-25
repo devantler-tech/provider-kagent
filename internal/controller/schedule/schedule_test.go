@@ -94,7 +94,8 @@ func resource() *v1alpha1.Schedule {
 	cr := &v1alpha1.Schedule{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "team", Name: "nightly"},
 		Spec: v1alpha1.ScheduleSpec{ForProvider: v1alpha1.ScheduleParameters{
-			AgentName: "helper", Cron: "5  0 * * *", TimeZone: "Europe/Copenhagen", Prompt: "Do the round.",
+			AgentName: "helper", Cron: "5  0 * * *", TimeZone: new("Europe/Copenhagen"), Prompt: "Do the round.",
+			Paused:           new(false),
 			ExecutionTimeout: &metav1.Duration{Duration: 4 * time.Hour},
 		}},
 	}
@@ -189,13 +190,80 @@ func TestEveryFieldIsComparedAndCorrected(t *testing.T) {
 	}
 }
 
-func TestAnUpdateDoesNotOverwriteALaterChange(t *testing.T) {
+// pausedByHand is a server whose schedule somebody paused, and its resource.
+func pausedByHand() (*server, *v1alpha1.Schedule) {
 	live := run("kept", "team", "helper", "nightly")
 	live.Config.Paused = true
-	s := &server{runs: []*apiv1.ScheduledRun{live}}
-	cr := resource()
+	return &server{runs: []*apiv1.ScheduledRun{live}}, resource()
+}
+
+func TestAFieldLeftOutKeepsItsLiveValue(t *testing.T) {
+	s, cr := pausedByHand()
+	p := &cr.Spec.ForProvider
+	p.TimeZone, p.Paused, p.ExecutionTimeout = nil, nil, nil
+	if _, o := observe(t, s, cr); !o.ResourceUpToDate {
+		t.Fatalf("adopting would change %s", o.Diff)
+	}
+	// An update of another field must send the live values along.
+	p.Prompt = "Do something else."
 	e, _ := observe(t, s, cr)
-	live.Etag = "changed since"
+	if _, err := e.Update(t.Context(), cr); err != nil {
+		t.Fatal(err)
+	}
+	got := s.runs[0].GetConfig()
+	if !got.GetPaused() || got.GetTimeZone() != "Europe/Copenhagen" || got.GetExecutionTimeout().AsDuration() != 4*time.Hour || got.GetPrompt() != p.Prompt {
+		t.Errorf("the update left %v", got)
+	}
+	p.Paused = new(false)
+	if _, o := observe(t, s, cr); o.Diff != "paused" {
+		t.Errorf("paused: false would change %q", o.Diff)
+	}
+}
+
+func TestANewScheduleGetsTheDefaults(t *testing.T) {
+	s, cr := &server{}, resource()
+	p := &cr.Spec.ForProvider
+	p.TimeZone, p.Paused, p.ExecutionTimeout = nil, nil, nil
+	e, _ := observe(t, s, cr)
+	if _, err := e.Create(t.Context(), cr); err != nil {
+		t.Fatal(err)
+	}
+	got := s.runs[0].GetConfig()
+	if got.GetPaused() || got.GetTimeZone() != "UTC" || got.GetExecutionTimeout().AsDuration() != 15*time.Minute {
+		t.Errorf("created %v", got)
+	}
+}
+
+func TestAChangedNameIsRefused(t *testing.T) {
+	for where, rename := range map[string]func(*server, *v1alpha1.Schedule){
+		"in the annotation":  func(_ *server, cr *v1alpha1.Schedule) { meta.SetExternalName(cr, "renamed") },
+		"to that of another": func(_ *server, cr *v1alpha1.Schedule) { meta.SetExternalName(cr, "other") },
+		"in kagent":          func(s *server, _ *v1alpha1.Schedule) { s.runs[1].Config.Name = "renamed" },
+		"in kagent, then replaced": func(s *server, _ *v1alpha1.Schedule) {
+			s.runs[1].Config.Name = "renamed"
+			s.runs[0].Config.Name = "nightly"
+		},
+	} {
+		t.Run(where, func(t *testing.T) {
+			s, cr := &server{runs: []*apiv1.ScheduledRun{run("b", "team", "helper", "other"), run("kept", "team", "helper", "nightly")}}, resource()
+			observe(t, s, cr)
+			rename(s, cr)
+			if _, err := schedule.NewExternal(s).Observe(t.Context(), cr); err == nil || !strings.Contains(err.Error(), "make them the same again") {
+				t.Fatalf("got %v", err)
+			}
+			// Undoing the change on either side is enough.
+			meta.SetExternalName(cr, s.runs[1].GetConfig().GetName())
+			if _, o := observe(t, s, cr); !o.ResourceUpToDate || cr.Status.AtProvider.ID != "kept" {
+				t.Errorf("after undoing it: %+v, %+v", o, cr.Status.AtProvider)
+			}
+		})
+	}
+}
+
+func TestAnUpdateDoesNotOverwriteALaterChange(t *testing.T) {
+	s, cr := pausedByHand()
+	e, _ := observe(t, s, cr)
+	s.runs[0].Etag = "changed since"
 	if _, err := e.Update(t.Context(), cr); status.Code(unwrap(err)) != codes.Aborted {
 		t.Errorf("got %v", err)
 	}

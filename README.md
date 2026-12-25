@@ -48,20 +48,24 @@ Apply a `Schedule` in the namespace of the `Agent` it runs. Whoever may create `
 namespace can run every `Agent` there, with any prompt.
 
 - **Name.** kagent shows the schedule under the resource's name. To use another, set the
-  `crossplane.io/external-name` annotation when you create it.
+  `crossplane.io/external-name` annotation when you create it. Do not change it later, here or in
+  kagent's UI. The provider then changes nothing and reports it until both names are the same again.
 - **Existing schedules.** A schedule that already has that name and Agent is taken over. It keeps
   its ID and its past runs. To only compare it first, set `spec.managementPolicies: ["Observe"]`:
   `status.atProvider.differs` then names the fields that differ.
+- **Settings you leave out.** Without `paused`, `timeZone` or `executionTimeout`, a schedule that
+  exists keeps the value it has, so a paused one stays paused. A new one runs, in UTC, for at most
+  15 minutes.
 - **Changes made by hand.** The provider compares every schedule every five minutes and corrects it.
-- **Pause.** Set `paused: true`. No new scheduled run starts, and a run in progress goes on.
+- **Pause.** Set `paused: true`. No new scheduled run starts, and a run in progress goes on. To start
+  it again, set `paused: false`. Only removing the line leaves it paused.
 - **Another Agent.** `agentName` cannot change, because kagent never moves a schedule. Create a new
   `Schedule` with another name and delete the old one.
 - **Delete.** Deleting the `Schedule` deletes it in kagent too. To keep it there, first set
   `spec.managementPolicies` to `["Observe", "Create", "Update"]`.
-- **One name, one `Schedule`.** The name and the Agent are what a `Schedule` manages, not the ID. If
-  someone replaces the schedule in kagent with another of that name, the provider manages the new
-  one. Two `Schedule`s with the same external name and Agent would undo each other's changes, so
-  never create a second one.
+- **One name, one `Schedule`.** If someone replaces the schedule in kagent with another of that name,
+  the provider manages the new one. Two `Schedule`s with the same external name and Agent would undo
+  each other's changes, so never create a second one.
 
 If kagent has two schedules with one name for the same Agent, the provider changes neither and
 reports it. Delete one in kagent's UI.

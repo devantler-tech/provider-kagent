@@ -24,11 +24,12 @@ type ScheduleParameters struct {
 	Cron string `json:"cron"`
 
 	// TimeZone is the IANA time zone of cron, such as Europe/Copenhagen.
+	// If you leave it out, a new schedule uses UTC and an existing one keeps
+	// its own.
 	// +optional
-	// +kubebuilder:default=UTC
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	TimeZone string `json:"timeZone,omitempty"`
+	TimeZone *string `json:"timeZone,omitempty"`
 
 	// Prompt is what each run asks the Agent. Never put a secret here.
 	// +kubebuilder:validation:MinLength=1
@@ -36,14 +37,15 @@ type ScheduleParameters struct {
 	// +kubebuilder:validation:Pattern=`\S`
 	Prompt string `json:"prompt"`
 
-	// Paused stops new runs without deleting the schedule.
+	// Paused stops new runs without deleting the schedule. If you leave it
+	// out, a new schedule runs and an existing one stays as it is.
 	// +optional
-	// +kubebuilder:default=false
-	Paused bool `json:"paused,omitempty"`
+	Paused *bool `json:"paused,omitempty"`
 
 	// ExecutionTimeout is how long a run may take before kagent cancels it.
+	// If you leave it out, a new schedule uses 15m and an existing one keeps
+	// its own.
 	// +optional
-	// +kubebuilder:default="15m"
 	// +kubebuilder:validation:XValidation:rule="duration(self) > duration('0s')",message="spec.forProvider.executionTimeout must be positive"
 	ExecutionTimeout *metav1.Duration `json:"executionTimeout,omitempty"`
 }
@@ -89,7 +91,8 @@ type ScheduleStatus struct {
 // A Schedule runs a kagent Agent of its own namespace on a cron schedule.
 // kagent knows it by the name in the crossplane.io/external-name annotation,
 // which defaults to the resource's name. A schedule that already has that name
-// and Agent is adopted with its ID and its runs. The provider calls kagent
+// and Agent is adopted with its ID and its runs. Changing the annotation later
+// is an error. The provider calls kagent
 // without credentials, so spec.providerConfigRef is not used.
 type Schedule struct {
 	metav1.TypeMeta   `json:",inline"`
