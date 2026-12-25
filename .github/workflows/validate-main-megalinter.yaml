@@ -1,0 +1,17 @@
+---
+name: MegaLinter on main
+
+"on":
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  mega-linter:
+    name: MegaLinter
+    uses: devantler-tech/.github/.github/workflows/validate-megalinter.yaml@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+    permissions:
+      contents: read
+    with:
+      flavor: go

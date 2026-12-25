@@ -1,0 +1,18 @@
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-kagent
+  annotations:
+    meta.crossplane.io/maintainer: Devantler Tech <https://devantler.tech>
+    meta.crossplane.io/source: https://github.com/devantler-tech/provider-kagent
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: Manage the schedules of kagent agents as Kubernetes resources.
+    meta.crossplane.io/readme: |
+      A native Go Crossplane provider for kagent. It manages the schedules on
+      which kagent runs its agents, so they can live in Git.
+
+      Installation and examples:
+      https://github.com/devantler-tech/provider-kagent#readme
+spec:
+  capabilities:
+    - SafeStart

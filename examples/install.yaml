@@ -1,0 +1,29 @@
+---
+# Installs the provider. Renovate proposes each new release once a week.
+#
+# --server is the address of kagent's API. --plaintext calls it without TLS, as
+# kagent serves it inside the cluster.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-kagent
+spec:
+  package: ghcr.io/devantler-tech/provider-kagent:v1.0.0
+  runtimeConfigRef:
+    name: provider-kagent
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-kagent
+spec:
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              args:
+                - --server=kagent-controller.kagent.svc.cluster.local:8083
+                - --plaintext
