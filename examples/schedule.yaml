@@ -1,0 +1,13 @@
+# Runs the kagent Agent "helper" of this namespace every weekday morning.
+apiVersion: kagent.m.crossplane.io/v1alpha1
+kind: Schedule
+metadata:
+  name: morning-report
+  namespace: agents
+spec:
+  forProvider:
+    agentName: helper
+    cron: 0 7 * * 1-5
+    timeZone: Europe/Copenhagen
+    prompt: Summarize what happened in the cluster since yesterday.
+    executionTimeout: 1h

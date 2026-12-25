@@ -1,2 +1,83 @@
 # provider-kagent
-Crossplane provider for kagent, written in Go. Manage the schedules of kagent agents as Kubernetes resources.
+
+`provider-kagent` lets you declare when [kagent](https://kagent.dev) runs its agents, as Kubernetes
+resources. It is for people who run [Crossplane](https://crossplane.io/), a Kubernetes add-on that
+keeps external systems in line with resources you declare, and who want their agents' schedules in
+Git. kagent itself keeps schedules in its database, where only its UI and API change them.
+
+```yaml
+apiVersion: kagent.m.crossplane.io/v1alpha1
+kind: Schedule
+metadata:
+  name: morning-report
+  namespace: agents
+spec:
+  forProvider:
+    agentName: helper
+    cron: 0 7 * * 1-5
+    timeZone: Europe/Copenhagen
+    prompt: Summarize what happened in the cluster since yesterday.
+    executionTimeout: 1h
+```
+
+## Install
+
+You need a Kubernetes cluster with Crossplane v2 and kagent 1.1 or later. Download
+[`examples/install.yaml`](examples/install.yaml), check the address of kagent's API in it, and
+apply it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/devantler-tech/provider-kagent/main/examples/install.yaml
+kubectl apply -f install.yaml
+kubectl get providers.pkg.crossplane.io provider-kagent
+```
+
+The provider is ready when `INSTALLED` and `HEALTHY` are `True`.
+
+The example sets `--plaintext`, because kagent serves its API without TLS. Prompts then travel
+unencrypted, so use it only where you trust the network between the pods, for example because the
+cluster encrypts pod traffic. If you put TLS in front of kagent, remove the flag.
+
+There is no `ProviderConfig`. The provider calls kagent without credentials, as kagent's default
+installation expects, so the network must decide who reaches kagent's API. If your installation
+requires sign-in, the provider cannot use it yet.
+
+## Use
+
+Apply a `Schedule` in the namespace of the `Agent` it runs. Whoever may create `Schedule`s in a
+namespace can run every `Agent` there, with any prompt.
+
+- **Name.** kagent shows the schedule under the resource's name. To use another, set the
+  `crossplane.io/external-name` annotation when you create it.
+- **Existing schedules.** A schedule that already has that name and Agent is taken over. It keeps
+  its ID and its past runs. To only compare it first, set `spec.managementPolicies: ["Observe"]`:
+  `status.atProvider.differs` then names the fields that differ.
+- **Changes made by hand.** The provider compares every schedule every five minutes and corrects it.
+- **Pause.** Set `paused: true`. No new run starts, and a run in progress goes on.
+- **Another Agent.** `agentName` cannot change, because kagent never moves a schedule. Create a new
+  `Schedule` with another name and delete the old one.
+- **Delete.** Deleting the `Schedule` deletes it in kagent too. To keep it there, first set
+  `spec.managementPolicies` to `["Observe", "Create", "Update"]`.
+- **One name, one `Schedule`.** The name and the Agent are what a `Schedule` manages, not the ID. If
+  someone replaces the schedule in kagent with another of that name, the provider manages the new
+  one. Two `Schedule`s with the same external name and Agent would undo each other's changes, so
+  never create a second one.
+
+If kagent has two schedules with one name for the same Agent, the provider changes neither and
+reports it. Delete one in kagent's UI.
+
+`kubectl explain schedule.spec.forProvider --api-version=kagent.m.crossplane.io/v1alpha1`
+describes every field.
+
+## Contribute
+
+[`AGENTS.md`](AGENTS.md) describes the layout, the rules the code keeps and the checks to run.
+
+## Report a bug
+
+Open an [issue](https://github.com/devantler-tech/provider-kagent/issues). Report a vulnerability
+[privately](https://github.com/devantler-tech/provider-kagent/security/advisories/new) instead.
+
+## License
+
+Apache 2.0, see [`LICENSE`](LICENSE).

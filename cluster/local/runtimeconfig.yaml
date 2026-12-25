@@ -1,0 +1,20 @@
+---
+# The DeploymentRuntimeConfig that make local-deploy gives the provider. The
+# provider refuses to start without --server. No kagent server runs in
+# the kind cluster and local-deploy creates no Schedule, so the address only has to
+# be set; .invalid never resolves.
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: runtimeconfig-provider-kagent
+spec:
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              args:
+                - --debug
+                - --server=kagent.invalid:8083

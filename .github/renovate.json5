@@ -1,0 +1,215 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":disableDependencyDashboard"],
+  // The maximum number of PRs to be created in parallel
+  "prConcurrentLimit": 5,
+  // Dependabot updates GitHub Actions here, so Renovate leaves them alone
+  "github-actions": {"enabled": false},
+  // Wait a week before proposing a new release, like our other repositories
+  "minimumReleaseAge": "7 days",
+  // The branches renovate should target
+  "baseBranchPatterns": ["main"],
+  "postUpdateOptions": ["gomodTidy"],
+  // Our releases are decided from these titles
+  "semanticCommits": "enabled",
+  // All PRs should have a label
+  "labels": ["automated"],
+  "customManagers": [
+    {
+      // We want one PR to bump the Go version everywhere it is written: the
+      // workflows and go.mod.
+      "customType": "regex",
+      "description": "Bump Go version in workflows and go.mod",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/", "/^go\\.mod$/"],
+      "matchStrings": [
+        "GO_VERSION: [\"']?(?<currentValue>[^\"'\\n]+)[\"']?\\n",
+        "go-version: [\"']?(?<currentValue>[0-9][^\"'\\n]*)[\"']?\\n",
+        "\\ngo (?<currentValue>[0-9.]+)\\n"
+      ],
+      "datasourceTemplate": "golang-version",
+      "depNameTemplate": "golang"
+    },
+    {
+      // We want a PR to bump golangci-lint versions used through env variables in
+      // any Github Actions, taking it from the official Github repository tags.
+      "customType": "regex",
+      "description": "Bump golangci-lint version in workflows",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "GOLANGCI_VERSION: [\"']?(?<currentValue>[^\"'\\n]+)[\"']?\\n"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "golangci/golangci-lint"
+    },
+    {
+      // We want a PR to bump the govulncheck version used through an env
+      // variable in any Github Actions, taking it from its Go module.
+      "customType": "regex",
+      "description": "Bump govulncheck version in workflows",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "GOVULNCHECK_VERSION: [\"']?(?<currentValue>[^\"'\\n]+)[\"']?\\n"
+      ],
+      "datasourceTemplate": "go",
+      "depNameTemplate": "golang.org/x/vuln"
+    },
+    {
+      // We want a PR to bump docker buildx versions used through env variables in
+      // any Github Actions, taking it from the official Github repository releases.
+      "customType": "regex",
+      "description": "Bump Docker Buildx version in workflows",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "DOCKER_BUILDX_VERSION: [\"']?(?<currentValue>[^\"'\\n]+)[\"']?\\n"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "docker/buildx"
+    },
+    {
+      // We want a PR to bump golangci-lint versions used through make variables in
+      // the Makefile, taking it from the official Github repository releases.
+      "customType": "regex",
+      "description": "Bump golangci-lint version in the Makefile",
+      "managerFilePatterns": ["/^Makefile$/", "/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["GOLANGCILINT_VERSION \\??= (?<currentValue>.*?)\\n"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "golangci/golangci-lint",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      // We want a PR to bump kind versions used through make variables in
+      // the Makefile, taking it from the official Github repository releases.
+      "customType": "regex",
+      "description": "Bump kind version in the Makefile",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["KIND_VERSION \\??= (?<currentValue>.*?)\\n"],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "kubernetes-sigs/kind"
+    },
+    {
+      // We want a PR to bump Crossplane versions used through make variables in
+      // the Makefile, taking it from the official Github repository releases.
+      "customType": "regex",
+      "description": "Bump Crossplane version in the Makefile",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["CROSSPLANE_VERSION \\??= (?<currentValue>.*?)\\n"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "crossplane/crossplane",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      // We want a PR to bump Crossplane CLI versions used through make variables in
+      // the Makefile, taking it from the official Github repository releases.
+      "customType": "regex",
+      "description": "Bump Crossplane CLI version in the Makefile",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["CROSSPLANE_CLI_VERSION \\??= (?<currentValue>.*?)\\n"],
+      "datasourceTemplate": "github-releases",
+      // The CLI is released from its own repository since v2.3.0.
+      "depNameTemplate": "crossplane/cli"
+    }
+  ],
+  // The install example names a release of this provider. Follow our own releases,
+  // so the documented install command always installs a version that exists.
+  // The recommended preset ignores every examples folder, so clear that list here.
+  "crossplane": {
+    "managerFilePatterns": ["/^examples/install\\.yaml$/"],
+    "ignorePaths": []
+  },
+  // PackageRules disabled below should be enabled in case of vulnerabilities
+  "vulnerabilityAlerts": {"enabled": true},
+  "packageRules": [
+    {
+      // Our own package has no release date on ghcr.io, so the seven-day wait would
+      // hold its updates forever. Once a week is enough for the install example.
+      "matchManagers": ["crossplane"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/devantler-tech/provider-kagent"],
+      "minimumReleaseAge": "0 days",
+      "schedule": ["* 0-5 * * 1"],
+      "automerge": false
+    },
+    {
+      // The base image has no release date, so the seven-day wait would hold its
+      // updates forever. Its pull requests are never merged automatically.
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["gcr.io/distroless/static"],
+      "minimumReleaseAge": "0 days",
+      "automerge": false
+    },
+    {
+      // We need to ignore k8s.io/client-go older versions as they switched to
+      // semantic version and old tags are still available in the repo.
+      "matchDatasources": ["go"],
+      "matchDepNames": ["k8s.io/client-go"],
+      "allowedVersions": "<1.0"
+    },
+    {
+      // We want a single PR for all the patches bumps of kubernetes related
+      // dependencies, as most of the times these are all strictly related.
+      "matchDatasources": ["go"],
+      "groupName": "kubernetes patches",
+      "matchUpdateTypes": ["patch", "digest"],
+      "matchPackageNames": ["k8s.io{/,}**", "sigs.k8s.io{/,}**"]
+    },
+    {
+      // We want dedicated PRs for each minor and major bumps to kubernetes related
+      // dependencies.
+      "matchDatasources": ["go"],
+      "matchUpdateTypes": ["major", "minor"],
+      "matchPackageNames": ["k8s.io{/,}**", "sigs.k8s.io{/,}**"]
+    },
+    {
+      // Look up patch and minor updates of these libraries separately, so a patch
+      // is still proposed while the rule below holds back a newer minor version.
+      "matchDatasources": ["go"],
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["k8s.io{/,}**"],
+      "separateMinorPatch": true
+    },
+    {
+      // controller-runtime compiles only with the Kubernetes minor version it was
+      // built for, and its own update raises these libraries to that version. So
+      // they get no minor or major update of their own, except a security update.
+      "matchDatasources": ["go"],
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["major", "minor"],
+      "matchPackageNames": ["k8s.io{/,}**"],
+      "enabled": false
+    },
+    {
+      // We want dedicated PRs for each bump to non-kubernetes Go dependencies, but
+      // only if there are known vulnerabilities in the current version.
+      "matchDatasources": ["go"],
+      // Only go.mod: the govulncheck version in the workflows is a go
+      // datasource too, and must keep its updates.
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["!k8s.io{/,}**", "!sigs.k8s.io{/,}**"],
+      "enabled": false,
+      "matchUpdateTypes": ["major"]
+    },
+    {
+      // We want a single PR for all minor and patch bumps to non-kubernetes Go
+      // dependencies, but only if there are known vulnerabilities in the current
+      // version.
+      "matchDatasources": ["go"],
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["!k8s.io{/,}**", "!sigs.k8s.io{/,}**"],
+      "enabled": false,
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "all non-major go dependencies"
+    },
+    {
+      // We want a single PR for bumping Crossplane and Crossplane CLI versions in CI
+      "matchDepNames": ["crossplane/crossplane", "crossplane/cli"],
+      "groupName": "crossplane versions in CI",
+      "groupSlug": "crossplane-in-ci"
+    },
+    {
+      // We want a single PR for bumping golangci-lint versions
+      "matchDepNames": ["golangci/golangci-lint"],
+      "groupName": "golangci-lint versions in CI",
+      "groupSlug": "golangci-lint-in-ci"
+    }
+  ]
+}
