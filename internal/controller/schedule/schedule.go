@@ -41,6 +41,7 @@ const (
 	errGone      = "the schedule no longer exists"
 	errUpdate    = "cannot update the schedule"
 	errDelete    = "cannot delete the schedule"
+	errCopy      = "cannot copy the resource"
 
 	// What a new schedule gets for the fields its resource leaves out.
 	defaultTimeZone = "UTC"
@@ -53,6 +54,23 @@ const (
 
 // Setup adds a controller that reconciles Schedules through c.
 func Setup(mgr ctrl.Manager, o controller.Options, c apiv1.ScheduledRunServiceClient) error {
+	if o.MetricOptions != nil && o.MetricOptions.MRStateMetrics != nil {
+		if err := mgr.Add(statemetrics.NewMRStateRecorder(mgr.GetClient(), o.Logger, o.MetricOptions.MRStateMetrics,
+			&v1alpha1.ScheduleList{}, o.MetricOptions.PollStateMetricInterval)); err != nil {
+			return errors.Wrap(err, "cannot register the state metrics recorder")
+		}
+	}
+	name := managed.ControllerName(v1alpha1.ScheduleGroupKind)
+	return ctrl.NewControllerManagedBy(mgr).
+		Named(name).
+		WithOptions(o.ForControllerRuntime()).
+		WithEventFilter(resource.DesiredStateChanged()).
+		For(&v1alpha1.Schedule{}).
+		Complete(ratelimiter.NewReconciler(name, NewReconciler(mgr, o, c), o.GlobalRateLimiter))
+}
+
+// NewReconciler returns the reconciler of Schedules that Setup uses.
+func NewReconciler(mgr ctrl.Manager, o controller.Options, c apiv1.ScheduledRunServiceClient) *managed.Reconciler {
 	name := managed.ControllerName(v1alpha1.ScheduleGroupKind)
 	opts := []managed.ReconcilerOption{
 		managed.WithLogger(o.Logger.WithValues("controller", name)),
@@ -60,6 +78,7 @@ func Setup(mgr ctrl.Manager, o controller.Options, c apiv1.ScheduledRunServiceCl
 		// Observe finds a schedule by its name, so a create whose answer was
 		// lost is safe to retry.
 		managed.WithDeterministicExternalName(true),
+		managed.WithFinalizer(newFinalizer(mgr.GetClient())),
 		managed.WithRecorder(event.NewAPIRecorder(mgr.GetEventRecorderFor(name))), //nolint:staticcheck // Crossplane still uses the old events API, see https://github.com/crossplane/crossplane/issues/7152
 		managed.WithTypedExternalConnector[*v1alpha1.Schedule](connector{client: c}),
 	}
@@ -68,20 +87,8 @@ func Setup(mgr ctrl.Manager, o controller.Options, c apiv1.ScheduledRunServiceCl
 	}
 	if o.MetricOptions != nil {
 		opts = append(opts, managed.WithMetricRecorder(o.MetricOptions.MRMetrics))
-		if o.MetricOptions.MRStateMetrics != nil {
-			if err := mgr.Add(statemetrics.NewMRStateRecorder(mgr.GetClient(), o.Logger, o.MetricOptions.MRStateMetrics,
-				&v1alpha1.ScheduleList{}, o.MetricOptions.PollStateMetricInterval)); err != nil {
-				return errors.Wrap(err, "cannot register the state metrics recorder")
-			}
-		}
 	}
-	r := managed.NewReconciler(mgr, resource.ManagedKind(v1alpha1.ScheduleGroupVersionKind), opts...)
-	return ctrl.NewControllerManagedBy(mgr).
-		Named(name).
-		WithOptions(o.ForControllerRuntime()).
-		WithEventFilter(resource.DesiredStateChanged()).
-		For(&v1alpha1.Schedule{}).
-		Complete(ratelimiter.NewReconciler(name, r, o.GlobalRateLimiter))
+	return managed.NewReconciler(mgr, resource.ManagedKind(v1alpha1.ScheduleGroupVersionKind), opts...)
 }
 
 type connector struct {

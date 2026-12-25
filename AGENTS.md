@@ -32,6 +32,8 @@ without Upjet or Terraform.
   adopted with its ID and its runs, and a create whose answer was lost finds the schedule instead of
   making a second one. The ID in the status only detects a changed name, which is an error: kagent
   allows duplicate names, so a rename could not be made safe.
+- **An adopted schedule has its ID in the status after the first reconcile.** The default finalizer of
+  crossplane-runtime would drop it until the next poll, so the controller has its own.
 - **A field that the spec leaves out is never changed.** Only a new schedule gets the defaults.
 - **Two matches are an error, and so is a list that does not end.** Neither may read as "missing",
   which would create another schedule.
@@ -44,7 +46,7 @@ without Upjet or Terraform.
   an Observe-only `Schedule`.
 - **The prompt is never in the status, events or errors.** Drift names fields, not values.
 
-The tests in `internal/controller/schedule` guard the first five.
+The tests in `internal/controller/schedule` guard the first six.
 
 ## Validate before every PR
 
