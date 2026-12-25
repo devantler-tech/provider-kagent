@@ -107,6 +107,7 @@ func (e *external) Observe(ctx context.Context, cr *v1alpha1.Schedule) (managed.
 	e.live = live
 	cr.Status.AtProvider = v1alpha1.ScheduleObservation{}
 	if live == nil {
+		cr.SetConditions(xpv2.Unavailable())
 		return managed.ExternalObservation{}, nil
 	}
 	differs := differing(config(cr), live.GetConfig())

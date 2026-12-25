@@ -52,8 +52,12 @@ namespace can run every `Agent` there, with any prompt.
 - **Pause.** Set `paused: true`. No new run starts, and a run in progress goes on.
 - **Another Agent.** `agentName` cannot change, because kagent never moves a schedule. Create a new
   `Schedule` with another name and delete the old one.
-- **Delete.** Deleting the `Schedule` deletes it in kagent too. To keep it there, first remove
-  `Delete` from `spec.managementPolicies`.
+- **Delete.** Deleting the `Schedule` deletes it in kagent too. To keep it there, first set
+  `spec.managementPolicies` to `["Observe", "Create", "Update"]`.
+- **One name, one `Schedule`.** The name and the Agent are what a `Schedule` manages, not the ID. If
+  someone replaces the schedule in kagent with another of that name, the provider manages the new
+  one. Two `Schedule`s with the same external name and Agent would undo each other's changes, so
+  never create a second one.
 
 If kagent has two schedules with one name for the same Agent, the provider changes neither and
 reports it. Delete one in kagent's UI.

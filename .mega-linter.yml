@@ -36,9 +36,10 @@ FILTER_REGEX_EXCLUDE: (megalinter-reports/.*|package/crds/.*)
 # staticcheck ST1000 checks per package instead (see revive.toml).
 
 # controller-gen and angryjet output (zz_generated.*.go) and the generated CRDs
-# repeat the same blocks by design. build/ is the Crossplane build submodule.
+# repeat the same blocks by design, and so does kagent's copied API client
+# (*.pb.go). build/ is the Crossplane build submodule.
 # Passing --ignore replaces the default list.
-COPYPASTE_JSCPD_ARGUMENTS: '--ignore "**/megalinter-reports/**,**/zz_generated.*.go,**/package/crds/**,**/build/**"'
+COPYPASTE_JSCPD_ARGUMENTS: '--ignore "**/megalinter-reports/**,**/zz_generated.*.go,**/*.pb.go,**/package/crds/**,**/build/**"'
 
 # The release workflow names its own signing identity
 # (https://github.com/<repo>/.github/workflows/<file>@refs/tags/), which is a

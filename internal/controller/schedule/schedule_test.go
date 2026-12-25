@@ -15,11 +15,13 @@ import (
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
+	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/devantler-tech/provider-kagent/apis/v1alpha1"
@@ -234,5 +236,14 @@ func unwrap(err error) error {
 			return err
 		}
 		err = u.Unwrap()
+	}
+}
+
+func TestAScheduleThatDisappearsIsNotReady(t *testing.T) {
+	s, cr := &server{}, resource()
+	cr.SetConditions(xpv2.Available())
+	observe(t, s, cr)
+	if got := cr.GetCondition(xpv2.TypeReady); got.Status != corev1.ConditionFalse {
+		t.Errorf("Ready is %s", got.Status)
 	}
 }

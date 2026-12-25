@@ -2,9 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Package v1alpha1 contains the v1alpha1 resources of the Kagent provider:
-// the ProviderConfig and ClusterProviderConfig, and the namespaced managed
-// resource Setting.
+// Package v1alpha1 contains Schedule, the managed resource of the kagent
+// provider.
 // +kubebuilder:object:generate=true
 // +groupName=kagent.m.crossplane.io
 // +versionName=v1alpha1
