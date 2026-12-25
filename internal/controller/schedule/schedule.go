@@ -167,14 +167,21 @@ func (e *external) Delete(ctx context.Context, cr *v1alpha1.Schedule) (managed.E
 
 func (e *external) Disconnect(context.Context) error { return nil }
 
-// find returns the one schedule of cr's Agent that has the external name of cr
-// or the ID that cr had before, or nil. The ID finds a schedule whose name
+// matches reports whether run is a schedule of cr's Agent that has the external
+// name of cr or the ID that cr had before. The ID finds a schedule whose name
 // changed on either side, so it is renamed instead of created a second time.
-// kagent allows several with one name, and the provider does not guess.
+func matches(run *apiv1.ScheduledRun, cr *v1alpha1.Schedule) bool {
+	if run.GetAgent().GetNamespace() != cr.GetNamespace() || run.GetAgent().GetName() != cr.Spec.ForProvider.AgentName {
+		return false
+	}
+	id := cr.Status.AtProvider.ID
+	return run.GetConfig().GetName() == meta.GetExternalName(cr) || (id != "" && run.GetId() == id)
+}
+
+// find returns the one schedule that matches cr, or nil. kagent allows several
+// with one name, and the provider does not guess.
 func (e *external) find(ctx context.Context, cr *v1alpha1.Schedule) (*apiv1.ScheduledRun, error) {
 	var found *apiv1.ScheduledRun
-	name, namespace, agent := meta.GetExternalName(cr), cr.GetNamespace(), cr.Spec.ForProvider.AgentName
-	id := cr.Status.AtProvider.ID
 	token := ""
 	for range maxPages {
 		page, err := e.client.ListScheduledRuns(ctx, &apiv1.ListScheduledRunsRequest{
@@ -184,14 +191,11 @@ func (e *external) find(ctx context.Context, cr *v1alpha1.Schedule) (*apiv1.Sche
 			return nil, errors.Wrap(err, errList)
 		}
 		for _, run := range page.GetScheduledRuns() {
-			if run.GetAgent().GetNamespace() != namespace || run.GetAgent().GetName() != agent {
-				continue
-			}
-			if run.GetConfig().GetName() != name && (id == "" || run.GetId() != id) {
+			if !matches(run, cr) {
 				continue
 			}
 			if found != nil {
-				return nil, errors.Errorf(errDuplicate, name, namespace, agent)
+				return nil, errors.Errorf(errDuplicate, meta.GetExternalName(cr), cr.GetNamespace(), cr.Spec.ForProvider.AgentName)
 			}
 			found = run
 		}
