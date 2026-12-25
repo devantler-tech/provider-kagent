@@ -225,7 +225,7 @@ jobs:
 
     steps:
       - name: Set up container builder
-        uses: devantler-tech/.github/actions/setup-container-builder@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+        uses: devantler-tech/.github/actions/setup-container-builder@0dc304b6d3fea7076184f4487f09635708c72ae7 # v27.3.2
         with:
           buildx-version: ${{ env.DOCKER_BUILDX_VERSION }}
           cache-binary: "true"
@@ -272,7 +272,7 @@ jobs:
       ]
     if: ${{ always() }}
     steps:
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@0dc304b6d3fea7076184f4487f09635708c72ae7 # v27.3.2
         with:
           check-workflow-startup: ${{ contains(fromJSON('["pull_request","push","merge_group"]'), github.event_name) }}
           job-results: >-
