@@ -28,9 +28,10 @@ without Upjet or Terraform.
 
 ## Behaviour that must not regress
 
-- **A schedule is found by name, namespace and Agent on every reconcile.** The ID is only shown in
-  the status. So an existing schedule is adopted with its ID and its runs, and a create whose answer
-  was lost finds the schedule instead of making a second one.
+- **A schedule is found by its Agent and its name, or by the ID in the status.** The name adopts an
+  existing schedule with its runs, and finds the one from a create whose answer was lost. The ID
+  finds a schedule that was renamed. Either way there is never a second one.
+- **A field that the spec leaves out is never changed.** Only a new schedule gets the defaults.
 - **Two matches are an error, and so is a list that does not end.** Neither may read as "missing",
   which would create another schedule.
 - **Each create has a request ID of its own.** kagent answers a repeated ID with the schedule it
@@ -42,7 +43,7 @@ without Upjet or Terraform.
   an Observe-only `Schedule`.
 - **The prompt is never in the status, events or errors.** Drift names fields, not values.
 
-The tests in `internal/controller/schedule` guard the first four.
+The tests in `internal/controller/schedule` guard the first five.
 
 ## Validate before every PR
 

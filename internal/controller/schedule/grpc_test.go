@@ -67,7 +67,7 @@ func TestAScheduleLivesItsLifeOverGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(true, true)
-	cr.Spec.ForProvider.Paused = true
+	cr.Spec.ForProvider.Paused = new(true)
 	expect(true, false)
 	if _, err := e.Update(t.Context(), cr); err != nil {
 		t.Fatal(err)
