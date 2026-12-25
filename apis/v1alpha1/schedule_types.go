@@ -45,7 +45,7 @@ type ScheduleParameters struct {
 	// +optional
 	// +kubebuilder:default="15m"
 	// +kubebuilder:validation:XValidation:rule="duration(self) > duration('0s')",message="spec.forProvider.executionTimeout must be positive"
-	ExecutionTimeout metav1.Duration `json:"executionTimeout,omitempty"`
+	ExecutionTimeout *metav1.Duration `json:"executionTimeout,omitempty"`
 }
 
 // ScheduleObservation are the observable fields of a Schedule.

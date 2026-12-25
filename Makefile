@@ -148,6 +148,10 @@ dev-clean: $(KIND) $(KUBECTL)
 # The provider needs --server, which the runtime configuration in
 # LOCAL_DRC_FILE gives it; the deploy target needs yq to read that file.
 #
+# Every local build has the same package reference, so a second run on the same
+# cluster can keep the CRDs of the first. After changing an API, run
+# make controlplane.down first.
+#
 # A Deployment is Available as soon as its pod starts, even when the provider
 # exits at once, so local-deploy then waits until the provider's pod is
 # Ready, gives a crash time to show, and requires the pod still Ready with no

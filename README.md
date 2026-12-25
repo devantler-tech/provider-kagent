@@ -34,6 +34,10 @@ kubectl get providers.pkg.crossplane.io provider-kagent
 
 The provider is ready when `INSTALLED` and `HEALTHY` are `True`.
 
+The example sets `--plaintext`, because kagent serves its API without TLS. Prompts then travel
+unencrypted, so use it only where you trust the network between the pods, for example because the
+cluster encrypts pod traffic. If you put TLS in front of kagent, remove the flag.
+
 There is no `ProviderConfig`. The provider calls kagent without credentials, as kagent's default
 installation expects, so the network must decide who reaches kagent's API. If your installation
 requires sign-in, the provider cannot use it yet.

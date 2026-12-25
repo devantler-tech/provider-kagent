@@ -9,6 +9,7 @@ package schedule
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/controller"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/errors"
@@ -39,6 +40,9 @@ const (
 	errGone      = "the schedule no longer exists"
 	errUpdate    = "cannot update the schedule"
 	errDelete    = "cannot delete the schedule"
+
+	// defaultTimeout is the CRD's default, for a resource stored without it.
+	defaultTimeout = 15 * time.Minute
 
 	pageSize = 100
 	// maxPages bounds a list whose pages never end.
@@ -195,13 +199,17 @@ func (e *external) find(ctx context.Context, cr *v1alpha1.Schedule) (*apiv1.Sche
 // one space between them. The CRD supplies the other defaults.
 func config(cr *v1alpha1.Schedule) *apiv1.ScheduledRunConfig {
 	p := cr.Spec.ForProvider
+	timeout := defaultTimeout
+	if p.ExecutionTimeout != nil {
+		timeout = p.ExecutionTimeout.Duration
+	}
 	return &apiv1.ScheduledRunConfig{
 		Name:             meta.GetExternalName(cr),
 		Schedule:         strings.Join(strings.Fields(p.Cron), " "),
 		TimeZone:         p.TimeZone,
 		Prompt:           p.Prompt,
 		Paused:           p.Paused,
-		ExecutionTimeout: durationpb.New(p.ExecutionTimeout.Duration),
+		ExecutionTimeout: durationpb.New(timeout),
 	}
 }
 

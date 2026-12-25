@@ -95,7 +95,7 @@ func resource() *v1alpha1.Schedule {
 		ObjectMeta: metav1.ObjectMeta{Namespace: "team", Name: "nightly"},
 		Spec: v1alpha1.ScheduleSpec{ForProvider: v1alpha1.ScheduleParameters{
 			AgentName: "helper", Cron: "5  0 * * *", TimeZone: "Europe/Copenhagen", Prompt: "Do the round.",
-			ExecutionTimeout: metav1.Duration{Duration: 4 * time.Hour},
+			ExecutionTimeout: &metav1.Duration{Duration: 4 * time.Hour},
 		}},
 	}
 	meta.SetExternalName(cr, "nightly")
