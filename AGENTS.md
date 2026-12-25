@@ -16,15 +16,15 @@ archive this repo.
 It is hand-written Go on [crossplane-runtime](https://github.com/crossplane/crossplane-runtime) v2,
 without Upjet or Terraform.
 
-| Path                             | Contents                                                              |
-|----------------------------------|-----------------------------------------------------------------------|
-| `apis/v1alpha1/schedule_types.go` | the kind: fields and validation                                      |
-| `apis/v1alpha1/zz_generated.*`, `package/crds` | **generated** by `make generate`                       |
-| `internal/controller/schedule`   | the controller                                                        |
-| `internal/clients/kagent/apiv1`  | kagent's own generated gRPC client, copied unchanged; see its README  |
-| `cmd/provider`                   | the binary: `--server`, `--plaintext`                                 |
-| `examples`                       | the install manifest and a `Schedule`                                 |
-| `build`                          | the `crossplane/build` submodule                                      |
+| Path                                           | Contents                                                             |
+|------------------------------------------------|----------------------------------------------------------------------|
+| `apis/v1alpha1/schedule_types.go`              | the kind: fields and validation                                      |
+| `apis/v1alpha1/zz_generated.*`, `package/crds` | **generated** by `make generate`                                     |
+| `internal/controller/schedule`                 | the controller                                                       |
+| `internal/clients/kagent/apiv1`                | kagent's own generated gRPC client, copied unchanged; see its README |
+| `cmd/provider`                                 | the binary: `--server`, `--plaintext`                                |
+| `examples`                                     | the install manifest and a `Schedule`                                |
+| `build`                                        | the `crossplane/build` submodule                                     |
 
 ## Behaviour that must not regress
 
