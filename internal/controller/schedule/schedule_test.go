@@ -190,11 +190,15 @@ func TestEveryFieldIsComparedAndCorrected(t *testing.T) {
 	}
 }
 
-func TestAFieldLeftOutKeepsItsLiveValue(t *testing.T) {
+// pausedByHand is a server whose schedule somebody paused, and its resource.
+func pausedByHand() (*server, *v1alpha1.Schedule) {
 	live := run("kept", "team", "helper", "nightly")
 	live.Config.Paused = true
-	s := &server{runs: []*apiv1.ScheduledRun{live}}
-	cr := resource()
+	return &server{runs: []*apiv1.ScheduledRun{live}}, resource()
+}
+
+func TestAFieldLeftOutKeepsItsLiveValue(t *testing.T) {
+	s, cr := pausedByHand()
 	p := &cr.Spec.ForProvider
 	p.TimeZone, p.Paused, p.ExecutionTimeout = nil, nil, nil
 	if _, o := observe(t, s, cr); !o.ResourceUpToDate {
@@ -257,12 +261,9 @@ func TestAChangedNameIsRefused(t *testing.T) {
 }
 
 func TestAnUpdateDoesNotOverwriteALaterChange(t *testing.T) {
-	live := run("kept", "team", "helper", "nightly")
-	live.Config.Paused = true
-	s := &server{runs: []*apiv1.ScheduledRun{live}}
-	cr := resource()
+	s, cr := pausedByHand()
 	e, _ := observe(t, s, cr)
-	live.Etag = "changed since"
+	s.runs[0].Etag = "changed since"
 	if _, err := e.Update(t.Context(), cr); status.Code(unwrap(err)) != codes.Aborted {
 		t.Errorf("got %v", err)
 	}
