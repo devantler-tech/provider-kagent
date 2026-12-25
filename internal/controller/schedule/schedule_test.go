@@ -230,35 +230,29 @@ func TestANewScheduleGetsTheDefaults(t *testing.T) {
 	}
 }
 
-func TestARenameKeepsTheSchedule(t *testing.T) {
+func TestAChangedNameIsRefused(t *testing.T) {
 	for where, rename := range map[string]func(*server, *v1alpha1.Schedule){
-		"in the annotation": func(_ *server, cr *v1alpha1.Schedule) { meta.SetExternalName(cr, "renamed") },
-		"in kagent":         func(s *server, _ *v1alpha1.Schedule) { s.runs[0].Config.Name = "renamed" },
+		"in the annotation":  func(_ *server, cr *v1alpha1.Schedule) { meta.SetExternalName(cr, "renamed") },
+		"to that of another": func(_ *server, cr *v1alpha1.Schedule) { meta.SetExternalName(cr, "other") },
+		"in kagent":          func(s *server, _ *v1alpha1.Schedule) { s.runs[1].Config.Name = "renamed" },
+		"in kagent, then replaced": func(s *server, _ *v1alpha1.Schedule) {
+			s.runs[1].Config.Name = "renamed"
+			s.runs[0].Config.Name = "nightly"
+		},
 	} {
 		t.Run(where, func(t *testing.T) {
-			s, cr := &server{runs: []*apiv1.ScheduledRun{run("kept", "team", "helper", "nightly")}}, resource()
+			s, cr := &server{runs: []*apiv1.ScheduledRun{run("b", "team", "helper", "other"), run("kept", "team", "helper", "nightly")}}, resource()
 			observe(t, s, cr)
 			rename(s, cr)
-			e, o := observe(t, s, cr)
-			if !o.ResourceExists || o.Diff != "name" {
-				t.Fatalf("%+v", o)
+			if _, err := schedule.NewExternal(s).Observe(t.Context(), cr); err == nil || !strings.Contains(err.Error(), "make them the same again") {
+				t.Fatalf("got %v", err)
 			}
-			if _, err := e.Update(t.Context(), cr); err != nil {
-				t.Fatal(err)
-			}
-			if _, o = observe(t, s, cr); !o.ResourceUpToDate || len(s.runs) != 1 || s.runs[0].GetConfig().GetName() != meta.GetExternalName(cr) {
-				t.Errorf("after the update: %+v, %v", o, s.runs)
+			// Undoing the change on either side is enough.
+			meta.SetExternalName(cr, s.runs[1].GetConfig().GetName())
+			if _, o := observe(t, s, cr); !o.ResourceUpToDate || cr.Status.AtProvider.ID != "kept" {
+				t.Errorf("after undoing it: %+v, %+v", o, cr.Status.AtProvider)
 			}
 		})
-	}
-}
-
-func TestARenameToATakenNameIsRefused(t *testing.T) {
-	s, cr := &server{runs: []*apiv1.ScheduledRun{run("kept", "team", "helper", "nightly"), run("b", "team", "helper", "taken")}}, resource()
-	observe(t, s, cr)
-	meta.SetExternalName(cr, "taken")
-	if _, err := schedule.NewExternal(s).Observe(t.Context(), cr); err == nil {
-		t.Error("the provider chose between two schedules")
 	}
 }
 

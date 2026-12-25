@@ -91,8 +91,8 @@ type ScheduleStatus struct {
 // A Schedule runs a kagent Agent of its own namespace on a cron schedule.
 // kagent knows it by the name in the crossplane.io/external-name annotation,
 // which defaults to the resource's name. A schedule that already has that name
-// and Agent is adopted with its ID and its runs, and changing the annotation
-// later renames it. The provider calls kagent
+// and Agent is adopted with its ID and its runs. Changing the annotation later
+// is an error. The provider calls kagent
 // without credentials, so spec.providerConfigRef is not used.
 type Schedule struct {
 	metav1.TypeMeta   `json:",inline"`

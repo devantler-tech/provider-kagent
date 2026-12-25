@@ -48,8 +48,8 @@ Apply a `Schedule` in the namespace of the `Agent` it runs. Whoever may create `
 namespace can run every `Agent` there, with any prompt.
 
 - **Name.** kagent shows the schedule under the resource's name. To use another, set the
-  `crossplane.io/external-name` annotation. If you change it later, the provider renames the
-  schedule, which keeps its ID and its past runs.
+  `crossplane.io/external-name` annotation when you create it. Do not change it later, here or in
+  kagent's UI. The provider then changes nothing and reports it until both names are the same again.
 - **Existing schedules.** A schedule that already has that name and Agent is taken over. It keeps
   its ID and its past runs. To only compare it first, set `spec.managementPolicies: ["Observe"]`:
   `status.atProvider.differs` then names the fields that differ.
@@ -67,8 +67,8 @@ namespace can run every `Agent` there, with any prompt.
   the provider manages the new one. Two `Schedule`s with the same external name and Agent would undo
   each other's changes, so never create a second one.
 
-If kagent has two schedules with one name for the same Agent, or you rename one to a name that is
-taken, the provider changes neither and reports it. Delete or rename one in kagent's UI.
+If kagent has two schedules with one name for the same Agent, the provider changes neither and
+reports it. Delete one in kagent's UI.
 
 `kubectl explain schedule.spec.forProvider --api-version=kagent.m.crossplane.io/v1alpha1`
 describes every field.

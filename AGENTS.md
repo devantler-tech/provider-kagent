@@ -28,9 +28,10 @@ without Upjet or Terraform.
 
 ## Behaviour that must not regress
 
-- **A schedule is found by its Agent and its name, or by the ID in the status.** The name adopts an
-  existing schedule with its runs, and finds the one from a create whose answer was lost. The ID
-  finds a schedule that was renamed. Either way there is never a second one.
+- **A schedule is found by name, namespace and Agent on every reconcile.** So an existing schedule is
+  adopted with its ID and its runs, and a create whose answer was lost finds the schedule instead of
+  making a second one. The ID in the status only detects a changed name, which is an error: kagent
+  allows duplicate names, so a rename could not be made safe.
 - **A field that the spec leaves out is never changed.** Only a new schedule gets the defaults.
 - **Two matches are an error, and so is a list that does not end.** Neither may read as "missing",
   which would create another schedule.

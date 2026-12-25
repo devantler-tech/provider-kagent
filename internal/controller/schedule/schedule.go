@@ -37,6 +37,7 @@ const (
 	errPages     = "kagent did not finish its list of schedules"
 	errDuplicate = "kagent has several schedules named %q for Agent %s/%s: delete all but one in its UI"
 	errCreate    = "cannot create the schedule"
+	errRenamed   = "kagent knows this schedule as %q, but its external name is now %q: make them the same again"
 	errGone      = "the schedule no longer exists"
 	errUpdate    = "cannot update the schedule"
 	errDelete    = "cannot delete the schedule"
@@ -167,21 +168,13 @@ func (e *external) Delete(ctx context.Context, cr *v1alpha1.Schedule) (managed.E
 
 func (e *external) Disconnect(context.Context) error { return nil }
 
-// matches reports whether run is a schedule of cr's Agent that has the external
-// name of cr or the ID that cr had before. The ID finds a schedule whose name
-// changed on either side, so it is renamed instead of created a second time.
-func matches(run *apiv1.ScheduledRun, cr *v1alpha1.Schedule) bool {
-	if run.GetAgent().GetNamespace() != cr.GetNamespace() || run.GetAgent().GetName() != cr.Spec.ForProvider.AgentName {
-		return false
-	}
-	id := cr.Status.AtProvider.ID
-	return run.GetConfig().GetName() == meta.GetExternalName(cr) || (id != "" && run.GetId() == id)
-}
-
-// find returns the one schedule that matches cr, or nil. kagent allows several
-// with one name, and the provider does not guess.
+// find returns the one schedule with the external name of cr for its Agent,
+// or nil. kagent allows several with one name, and the provider does not guess.
+// If the schedule cr had before has another name now, that is an error: cr
+// would otherwise get a second schedule and leave the first one running.
 func (e *external) find(ctx context.Context, cr *v1alpha1.Schedule) (*apiv1.ScheduledRun, error) {
 	var found *apiv1.ScheduledRun
+	name, namespace, agent := meta.GetExternalName(cr), cr.GetNamespace(), cr.Spec.ForProvider.AgentName
 	token := ""
 	for range maxPages {
 		page, err := e.client.ListScheduledRuns(ctx, &apiv1.ListScheduledRunsRequest{
@@ -191,11 +184,17 @@ func (e *external) find(ctx context.Context, cr *v1alpha1.Schedule) (*apiv1.Sche
 			return nil, errors.Wrap(err, errList)
 		}
 		for _, run := range page.GetScheduledRuns() {
-			if !matches(run, cr) {
+			if live := run.GetConfig().GetName(); live != name {
+				if run.GetId() == cr.Status.AtProvider.ID {
+					return nil, errors.Errorf(errRenamed, live, name)
+				}
+				continue
+			}
+			if run.GetAgent().GetNamespace() != namespace || run.GetAgent().GetName() != agent {
 				continue
 			}
 			if found != nil {
-				return nil, errors.Errorf(errDuplicate, meta.GetExternalName(cr), cr.GetNamespace(), cr.Spec.ForProvider.AgentName)
+				return nil, errors.Errorf(errDuplicate, name, namespace, agent)
 			}
 			found = run
 		}
@@ -243,7 +242,6 @@ func differing(want, live *apiv1.ScheduledRunConfig) []string {
 	}{
 		{"cron", want.GetSchedule() == live.GetSchedule()},
 		{"executionTimeout", want.GetExecutionTimeout().AsDuration() == live.GetExecutionTimeout().AsDuration()},
-		{"name", want.GetName() == live.GetName()},
 		{"paused", want.GetPaused() == live.GetPaused()},
 		{"prompt", want.GetPrompt() == live.GetPrompt()},
 		{"timeZone", want.GetTimeZone() == live.GetTimeZone()},
