@@ -71,3 +71,7 @@ The roadmap is this repo's GitHub Issues.
   regenerate after bumping them and check the CRD diff.
 - **Releases.** The release workflow publishes and signs the package at
   `ghcr.io/devantler-tech/provider-kagent`.
+- **Upbound Marketplace.** On a release tag, `UPBOUND_MARKETPLACE_PUBLISHING=true` enables a copy to
+  `xpkg.upbound.io/devantler-tech/provider-kagent` after GHCR signing succeeds. Before enabling the
+  copy, confirm that the destination exists and the approved release robot can write to it. Use the
+  next ordinary release tag for the first copy. Install from GHCR and verify the tag-bound signature there.

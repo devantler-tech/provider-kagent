@@ -10,6 +10,9 @@ name: Publish Provider Package
 # Deny by default; grant only what the called workflow needs.
 permissions: {}
 
+env:
+  DOCKER_BUILDX_VERSION: "v0.39.1"
+
 # One publish per ref at a time, and never cancel one half way: a cancelled
 # run could leave a pushed package without its signature.
 concurrency:
@@ -71,7 +74,6 @@ jobs:
     outputs:
       digest: ${{ steps.pushed-digest.outputs.digest }}
     env:
-      DOCKER_BUILDX_VERSION: "v0.39.1"
       # Publish to ghcr.io/devantler-tech, and never promote a channel from here.
       XPKG_REG_ORGS: ghcr.io/devantler-tech
       XPKG_REG_ORGS_NO_PROMOTE: ghcr.io/devantler-tech
@@ -79,7 +81,8 @@ jobs:
       # inline ${{ }} in run:, so its contents cannot inject shell syntax.
       VERSION: ${{ needs.resolve-version.outputs.version }}
     steps:
-      - name: Set up container builder
+      - &setup_release_builder
+        name: Set up container builder
         uses: devantler-tech/.github/actions/setup-container-builder@67b688ab70877a621539d65ab3cf9ef4973387f2 # v28.22.11
         with:
           # Always install a fresh builder binary for a release.
@@ -178,3 +181,34 @@ jobs:
         env:
           DIGEST: ${{ needs.publish-provider-package.outputs.digest }}
         run: cosign sign --yes --recursive "ghcr.io/devantler-tech/provider-kagent@${DIGEST}"
+
+  list-on-upbound-marketplace:
+    # Copy the signed multi-architecture package by digest. GHCR remains the
+    # source for installation and signature verification.
+    if: ${{ github.ref_type == 'tag' && vars.UPBOUND_MARKETPLACE_PUBLISHING == 'true' }}
+    needs: [resolve-version, publish-provider-package, sign-provider-package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SOURCE: ghcr.io/devantler-tech/provider-kagent
+      TARGET: xpkg.upbound.io/devantler-tech/provider-kagent
+      VERSION: ${{ needs.resolve-version.outputs.version }}
+      DIGEST: ${{ needs.publish-provider-package.outputs.digest }}
+    steps:
+      - name: Check out the release ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - *setup_release_builder
+
+      - name: Log in to the Upbound registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: xpkg.upbound.io
+          username: ${{ secrets.UPBOUND_ROBOT_ACCESS_ID }}
+          password: ${{ secrets.UPBOUND_ROBOT_TOKEN }}
+
+      - name: Copy the signed package
+        run: ./scripts/copy-provider-package.sh
