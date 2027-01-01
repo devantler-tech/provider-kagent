@@ -231,6 +231,24 @@ jobs:
           cache-binary: "true"
 
       - *checkout_provider_with_history
+
+      - name: Verify the release package copy
+        shell: bash
+        timeout-minutes: 5
+        env:
+          SOURCE: ghcr.io/devantler-tech/provider-kagent
+          VERSION: v1.0.1
+          # The published v1.0.1 multi-platform index, read anonymously by digest.
+          DIGEST: sha256:fb02e587f8e17437d5ed40ede043eca3236feecc279f89d7c2352ba85794b2a0
+        run: |
+          registry="$(docker run --detach --publish 127.0.0.1::5000 \
+            docker.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586)"
+          trap 'docker rm --force --volumes "$registry" >/dev/null' EXIT
+          address="$(docker port "$registry" 5000/tcp)"
+          curl --fail --silent --show-error --noproxy '*' --retry 20 --retry-all-errors \
+            --retry-delay 1 --max-time 2 "http://${address}/v2/" >/dev/null
+          TARGET="${address}/provider-kagent" ./scripts/copy-provider-package.sh
+
       - *setup_go
       - *find_go_build_cache
       - *cache_go_build
