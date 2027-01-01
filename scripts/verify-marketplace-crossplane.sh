@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:words deploymentruntimeconfigs trunc
 set -euo pipefail
 
 fail() {
@@ -67,8 +68,9 @@ octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
 	fail 'The test registry must use a private IPv4 address on the kind network'
 registry_address="${registry_ip}:5000"
 registry_config="/etc/containerd/certs.d/${registry_address}"
+docker_local exec "$node" mkdir -p "$registry_config" || fail 'Could not create the test registry configuration directory'
 printf 'server = "http://%s"\n' "$registry_address" |
-	docker_local exec -i "$node" sh -eu -c 'mkdir -p "$1"; cat >"$1/hosts.toml"' sh "$registry_config" >/dev/null ||
+	docker_local exec -i "$node" tee "$registry_config/hosts.toml" >/dev/null ||
 	fail 'Could not configure containerd for the test registry'
 
 # Helm can return before Crossplane registers its package APIs.
