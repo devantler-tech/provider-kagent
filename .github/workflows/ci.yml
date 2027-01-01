@@ -68,7 +68,7 @@ jobs:
       # We could run 'make lint' but we prefer this action because it leaves
       # 'annotations' (i.e. it comments on PRs to point out linter violations).
       - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: ${{ env.GOLANGCI_VERSION }}
           install-only: true
@@ -157,7 +157,7 @@ jobs:
         run: make -j2 test
 
       - name: Publish Unit Test Coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           flags: unittests
           files: _output/tests/linux_amd64/coverage.txt
@@ -225,7 +225,7 @@ jobs:
 
     steps:
       - name: Set up container builder
-        uses: devantler-tech/.github/actions/setup-container-builder@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
+        uses: devantler-tech/.github/actions/setup-container-builder@67b688ab70877a621539d65ab3cf9ef4973387f2 # v28.22.11
         with:
           buildx-version: ${{ env.DOCKER_BUILDX_VERSION }}
           cache-binary: "true"
@@ -272,7 +272,7 @@ jobs:
       ]
     if: ${{ always() }}
     steps:
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@67b688ab70877a621539d65ab3cf9ef4973387f2 # v28.22.11
         with:
           check-workflow-startup: ${{ contains(fromJSON('["pull_request","push","merge_group"]'), github.event_name) }}
           job-results: >-
