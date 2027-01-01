@@ -73,6 +73,11 @@ reports it. Delete one in kagent's UI.
 `kubectl explain schedule.spec.forProvider --api-version=kagent.m.crossplane.io/v1alpha1`
 describes every field.
 
+## Maintainer and integration help
+
+[Devantler Tech](https://devantler.tech/about/) maintains this provider. For help connecting kagent
+schedules to your systems, see its [systems integration service](https://devantler.tech/integrations/).
+
 ## Contribute
 
 [`AGENTS.md`](AGENTS.md) describes the layout, the rules the code keeps and the checks to run.
