@@ -184,6 +184,11 @@ local-deploy: build controlplane.up $(YQ)
 		if [ -z "$$pod" ] || [ "$${holder%_*}" != "$$pod" ]; then $(ERR) the provider pod does not hold the leader lease: "$$holder"; false; fi
 	@$(OK) running locally built provider
 
+# Install the exact package already assembled in the disposable registry.
+verify-marketplace-install: $(KUBECTL)
+	@bash scripts/verify-marketplace-crossplane.sh "$(KUBECTL)" "$(KIND_CLUSTER_NAME)" \
+		"$$MARKETPLACE_TEST_REGISTRY" "$$MARKETPLACE_TEST_DIGEST"
+
 # Validate every example manifest against the generated CRDs. Needs kubectl and
 # a KUBECONFIG pointing at a disposable cluster.
 validate-examples:
@@ -191,7 +196,7 @@ validate-examples:
 	@./hack/validate-examples.sh || $(FAIL)
 	@$(OK) validating example manifests
 
-.PHONY: submodules fallthrough run dev dev-clean local-deploy validate-examples
+.PHONY: submodules fallthrough run dev dev-clean local-deploy verify-marketplace-install validate-examples
 
 # ====================================================================================
 # Special Targets
