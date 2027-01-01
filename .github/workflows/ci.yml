@@ -245,7 +245,7 @@ jobs:
             docker.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586)"
           trap 'docker rm --force --volumes "$registry" >/dev/null' EXIT
           address="$(docker port "$registry" 5000/tcp)"
-          curl --fail --silent --show-error --noproxy '*' --retry 20 --retry-all-errors \
+          curl --fail --silent --show-error --proxy '' --retry 20 --retry-all-errors \
             --retry-delay 1 --max-time 2 "http://${address}/v2/" >/dev/null
           TARGET="${address}/provider-kagent" ./scripts/copy-provider-package.sh
 
