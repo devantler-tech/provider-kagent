@@ -178,3 +178,33 @@ jobs:
         env:
           DIGEST: ${{ needs.publish-provider-package.outputs.digest }}
         run: cosign sign --yes --recursive "ghcr.io/devantler-tech/provider-kagent@${DIGEST}"
+
+  list-on-upbound-marketplace:
+    # Copy the signed multi-architecture package by digest. GHCR remains the
+    # source for installation and signature verification.
+    if: ${{ github.ref_type == 'tag' && vars.UPBOUND_MARKETPLACE_PUBLISHING == 'true' }}
+    needs: [resolve-version, publish-provider-package, sign-provider-package]
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      SOURCE: ghcr.io/devantler-tech/provider-kagent
+      TARGET: xpkg.upbound.io/devantler-tech/provider-kagent
+      VERSION: ${{ needs.resolve-version.outputs.version }}
+      DIGEST: ${{ needs.publish-provider-package.outputs.digest }}
+    steps:
+      - name: Log in to the Upbound registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: xpkg.upbound.io
+          username: ${{ secrets.UPBOUND_ROBOT_ACCESS_ID }}
+          password: ${{ secrets.UPBOUND_ROBOT_TOKEN }}
+
+      - name: Copy the signed package
+        shell: bash
+        run: |
+          docker buildx imagetools create --tag "${TARGET}:${VERSION}" "${SOURCE}@${DIGEST}"
+          copied="$(docker buildx imagetools inspect "${TARGET}:${VERSION}" --format '{{json .Manifest}}' | jq -er .digest)"
+          if [ "$copied" != "$DIGEST" ]; then
+            echo "::error::The copy has digest '${copied}', expected '${DIGEST}'"
+            exit 1
+          fi
