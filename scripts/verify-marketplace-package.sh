@@ -11,12 +11,13 @@ require_digest() {
 	[[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Invalid SHA-256 digest for $2"
 }
 
-if [[ $# -lt 1 || $# -gt 2 || "$1" != /* || ! -f "$1" || ! -x "$1" ]] ||
-	[[ $# -eq 2 && "$2" != --verify-install ]]; then
-	fail 'Usage: verify-marketplace-package.sh /absolute/path/to/verified/up [--verify-install]'
-fi
+usage() {
+	fail 'Usage: verify-marketplace-package.sh /absolute/path/to/verified/up [--verify-install | --publish-verified-assets TAG SHA256]'
+}
+
+[[ $# -ge 1 && "$1" == /* && -f "$1" && -x "$1" ]] || usage
 up="$1"
-check_install="${2:-}"
+mode="${2:-}"
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 extensions="${script_dir%/*}/extensions"
 icon="${extensions}/icons/icon.svg"
@@ -27,6 +28,19 @@ source=ghcr.io/devantler-tech/provider-kagent
 version=v1.0.1
 source_digest=sha256:fb02e587f8e17437d5ed40ede043eca3236feecc279f89d7c2352ba85794b2a0
 registry_image=docker.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+case "$mode" in
+'') [[ $# -eq 1 ]] || usage ;;
+--verify-install) [[ $# -eq 2 ]] || usage ;;
+--publish-verified-assets)
+	[[ $# -eq 4 ]] || usage
+	version="$3"
+	source_digest="$4"
+	[[ "${GITHUB_REPOSITORY:-}" == devantler-tech/provider-kagent && "${GITHUB_REF:-}" == "refs/tags/${version}" ]] ||
+		fail 'Publishing assets requires the matching provider release tag'
+	bash "${script_dir}/release-version.sh" "${GITHUB_REF_TYPE:-}" "$version" >/dev/null
+	;;
+*) usage ;;
+esac
 require_digest "$source_digest" 'the published package'
 require_digest "${registry_image##*@}" 'the registry image'
 
@@ -140,10 +154,18 @@ SOURCE="${address}/${trial_repo}" TARGET="${address}/${copy_repo}" VERSION="$ver
 	"${script_dir}/copy-provider-package.sh"
 printf 'Verified %s preserves linux/amd64 and linux/arm64, contains the exact icon, and copies by digest.\n' "$trial_digest"
 
-if [[ "$check_install" == --verify-install ]]; then
+if [[ "$mode" == --verify-install ]]; then
 	[[ "$registry" =~ ^[0-9a-f]{64}$ ]] || fail 'The test registry must have a Docker container ID'
 	kubeconfig="$(mktemp)"
 	KUBECONFIG="$kubeconfig" make -C "${script_dir%/*}" controlplane.up KIND_CLUSTER_NAME="$cluster_name"
 	KUBECONFIG="$kubeconfig" MARKETPLACE_TEST_REGISTRY="$registry" MARKETPLACE_TEST_DIGEST="$trial_digest" \
 		make -C "${script_dir%/*}" verify-marketplace-install KIND_CLUSTER_NAME="$cluster_name"
+fi
+
+if [[ "$mode" == --publish-verified-assets ]]; then
+	# Record the verified candidate before changing the tag. A later registry
+	# read can still identify it if the copy reports an error after uploading it.
+	printf '%s\n' "$trial_digest" >"${RUNNER_TEMP:?The runner temporary directory is required}/marketplace-candidate-digest"
+	SOURCE="${address}/${copy_repo}" TARGET="$source" VERSION="$version" DIGEST="$trial_digest" \
+		"${script_dir}/copy-provider-package.sh"
 fi
