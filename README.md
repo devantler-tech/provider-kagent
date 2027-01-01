@@ -32,7 +32,8 @@ kubectl apply -f install.yaml
 kubectl get providers.pkg.crossplane.io provider-kagent
 ```
 
-The provider is ready when `INSTALLED` and `HEALTHY` are `True`.
+The provider is ready when `INSTALLED` and `HEALTHY` are `True`. You can
+[check the package](#check-the-package-first) before you apply the file.
 
 The example sets `--plaintext`, because kagent serves its API without TLS. Prompts then travel
 unencrypted, so use it only where you trust the network between the pods, for example because the
@@ -41,6 +42,26 @@ cluster encrypts pod traffic. If you put TLS in front of kagent, remove the flag
 There is no `ProviderConfig`. The provider calls kagent without credentials, as kagent's default
 installation expects, so the network must decide who reaches kagent's API. If your installation
 requires sign-in, the provider cannot use it yet.
+
+### Check the package first
+
+Every release is signed by this repository's
+[publishing workflow](.github/workflows/publish-provider-package.yml). With
+[Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 you can check that before
+you apply the file. The commands read the version from the file you downloaded:
+
+```sh
+VERSION=$(sed -n 's/^ *package: .*provider-kagent:\(v[0-9.]*\)$/\1/p' install.yaml)
+cosign verify \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity "https://github.com/devantler-tech/provider-kagent/.github/workflows/publish-provider-package.yml@refs/tags/$VERSION" \
+  "ghcr.io/devantler-tech/provider-kagent:$VERSION"
+```
+
+Cosign prints the package's `docker-manifest-digest` when the signature is right. It stops with an
+error when the package was signed by anything else, also by another release of this provider. To
+install exactly the package you checked, put `@` and that digest after the version in
+`install.yaml`.
 
 ## Use
 
