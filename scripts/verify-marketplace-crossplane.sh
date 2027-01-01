@@ -29,7 +29,7 @@ docker_local() {
 }
 
 kube() {
-	"$kubectl" --kubeconfig "$kubeconfig" --context "kind-${cluster}" "$@" 2>/dev/null
+	"$kubectl" --kubeconfig "$kubeconfig" --context "kind-${cluster}" "$@"
 }
 
 # Match the context to this Docker node before making any changes.
@@ -42,7 +42,7 @@ node="$(docker_local ps --no-trunc --format '{{.ID}}' \
 api_address="$(docker_local port "$node" 6443/tcp)" || fail 'Could not find the Kind API port'
 [[ "$api_address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || fail 'The Kind API port must be bound to loopback'
 context_endpoint="$(kube config view --minify \
-	-o 'jsonpath={.contexts[0].name}{" "}{.clusters[0].cluster.server}{" "}{.clusters[0].cluster.proxy-url}')" ||
+	-o 'jsonpath={.contexts[0].name}{" "}{.clusters[0].cluster.server}{" "}{.clusters[0].cluster.proxy-url}' 2>/dev/null)" ||
 	fail 'Could not read the disposable Kind context'
 [[ "$context_endpoint" == "kind-${cluster} https://${api_address} " ]] ||
 	fail 'The kubeconfig context must point directly to the disposable Kind API port'
@@ -71,6 +71,11 @@ printf 'server = "http://%s"\n' "$registry_address" |
 	docker_local exec -i "$node" sh -eu -c 'mkdir -p "$1"; cat >"$1/hosts.toml"' sh "$registry_config" >/dev/null ||
 	fail 'Could not configure containerd for the test registry'
 
+kube wait --for=condition=Established --timeout=2m \
+	crd/deploymentruntimeconfigs.pkg.crossplane.io crd/providers.pkg.crossplane.io >/dev/null ||
+	fail 'The Crossplane package APIs are unavailable'
+kube -n crossplane-system wait --for=condition=Available --timeout=2m deployment/crossplane >/dev/null ||
+	fail 'The Crossplane control plane did not become available'
 kube --request-timeout=30s apply -f "$runtime_config" >/dev/null || fail 'Could not apply the local provider runtime config'
 kube --request-timeout=30s create -f - >/dev/null <<EOF || fail 'Could not create the Marketplace test Provider'
 apiVersion: pkg.crossplane.io/v1
