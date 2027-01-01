@@ -11,10 +11,12 @@ require_digest() {
 	[[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Invalid SHA-256 digest for $2"
 }
 
-if [[ $# != 1 || "$1" != /* || ! -f "$1" || ! -x "$1" ]]; then
-	fail 'Usage: verify-marketplace-package.sh /absolute/path/to/verified/up'
+if [[ $# -lt 1 || $# -gt 2 || "$1" != /* || ! -f "$1" || ! -x "$1" ]] ||
+	[[ $# -eq 2 && "$2" != --verify-install ]]; then
+	fail 'Usage: verify-marketplace-package.sh /absolute/path/to/verified/up [--verify-install]'
 fi
 up="$1"
+check_install="${2:-}"
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 extensions="${script_dir%/*}/extensions"
 icon="${extensions}/icons/icon.svg"
@@ -30,8 +32,14 @@ require_digest "${registry_image##*@}" 'the registry image'
 
 registry="$(docker run --detach --publish 127.0.0.1::5000 "$registry_image")"
 archive_file=''
+kubeconfig=''
+cluster_name="marketplace-${registry:0:12}"
 cleanup() {
 	local status=$?
+	if [[ -n "$kubeconfig" ]]; then
+		KUBECONFIG="$kubeconfig" make -C "${script_dir%/*}" controlplane.down KIND_CLUSTER_NAME="$cluster_name" || status=1
+		rm -- "$kubeconfig" || status=1
+	fi
 	if [[ -n "$archive_file" ]]; then
 		rm -- "$archive_file" || status=1
 	fi
@@ -131,3 +139,11 @@ fi
 SOURCE="${address}/${trial_repo}" TARGET="${address}/${copy_repo}" VERSION="$version" DIGEST="$trial_digest" \
 	"${script_dir}/copy-provider-package.sh"
 printf 'Verified %s preserves linux/amd64 and linux/arm64, contains the exact icon, and copies by digest.\n' "$trial_digest"
+
+if [[ "$check_install" == --verify-install ]]; then
+	[[ "$registry" =~ ^[0-9a-f]{64}$ ]] || fail 'The test registry must have a Docker container ID'
+	kubeconfig="$(mktemp)"
+	KUBECONFIG="$kubeconfig" make -C "${script_dir%/*}" controlplane.up KIND_CLUSTER_NAME="$cluster_name"
+	KUBECONFIG="$kubeconfig" MARKETPLACE_TEST_REGISTRY="$registry" MARKETPLACE_TEST_DIGEST="$trial_digest" \
+		make -C "${script_dir%/*}" verify-marketplace-install KIND_CLUSTER_NAME="$cluster_name"
+fi

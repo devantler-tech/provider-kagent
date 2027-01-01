@@ -6,8 +6,11 @@ name: Verify Marketplace package assets
   pull_request:
     paths:
       - .github/workflows/verify-marketplace-package.yml
+      - Makefile
+      - cluster/local/runtimeconfig.yaml
       - extensions/**
       - scripts/copy-provider-package.sh
+      - scripts/verify-marketplace-crossplane.sh
       - scripts/verify-marketplace-package.sh
   workflow_dispatch:
 
@@ -16,14 +19,15 @@ permissions:
 
 jobs:
   verify-marketplace-assets:
-    name: Verify assets in a disposable registry
+    name: Verify Marketplace assets and Crossplane installation
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
 
       - name: Set up container builder
         uses: devantler-tech/.github/actions/setup-container-builder@67b688ab70877a621539d65ab3cf9ef4973387f2 # v28.22.11
@@ -49,6 +53,6 @@ jobs:
           tar -xOzf "$bundle" -- "$member" > "${tool_dir}/up"
           chmod 0755 "${tool_dir}/up"
 
-      - name: Verify the Marketplace package and its copy
+      - name: Verify and install the Marketplace package
         shell: bash
-        run: bash scripts/verify-marketplace-package.sh "${RUNNER_TEMP}/marketplace-up/up"
+        run: bash scripts/verify-marketplace-package.sh "${RUNNER_TEMP}/marketplace-up/up" --verify-install
