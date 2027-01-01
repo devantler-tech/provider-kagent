@@ -71,11 +71,12 @@ printf 'server = "http://%s"\n' "$registry_address" |
 	docker_local exec -i "$node" sh -eu -c 'mkdir -p "$1"; cat >"$1/hosts.toml"' sh "$registry_config" >/dev/null ||
 	fail 'Could not configure containerd for the test registry'
 
-kube wait --for=condition=Established --timeout=2m \
-	crd/deploymentruntimeconfigs.pkg.crossplane.io crd/providers.pkg.crossplane.io >/dev/null ||
-	fail 'The Crossplane package APIs are unavailable'
+# Helm can return before Crossplane registers its package APIs.
 kube -n crossplane-system wait --for=condition=Available --timeout=2m deployment/crossplane >/dev/null ||
 	fail 'The Crossplane control plane did not become available'
+package_crds=(crd/deploymentruntimeconfigs.pkg.crossplane.io crd/providers.pkg.crossplane.io)
+kube wait --for=create --timeout=2m "${package_crds[@]}" >/dev/null || fail 'The Crossplane package APIs were not created'
+kube wait --for=condition=Established --timeout=2m "${package_crds[@]}" >/dev/null || fail 'The Crossplane package APIs are unavailable'
 kube --request-timeout=30s apply -f "$runtime_config" >/dev/null || fail 'Could not apply the local provider runtime config'
 kube --request-timeout=30s create -f - >/dev/null <<EOF || fail 'Could not create the Marketplace test Provider'
 apiVersion: pkg.crossplane.io/v1
