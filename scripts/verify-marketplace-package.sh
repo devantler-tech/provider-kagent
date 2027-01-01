@@ -102,8 +102,8 @@ require_digest "$artifact_digest" 'the extension artifact'
 
 while IFS= read -r runtime_digest; do
 	require_digest "$runtime_digest" 'a Linux runtime manifest'
-	[[ "$(manifest_digest "$trial_repo" "$runtime_digest")" == "$runtime_digest" ]] \
-		|| fail "The trial repository is missing runtime manifest ${runtime_digest}"
+	[[ "$(manifest_digest "$trial_repo" "$runtime_digest")" == "$runtime_digest" ]] ||
+		fail "The trial repository is missing runtime manifest ${runtime_digest}"
 done <<<"$runtime_digests"
 
 artifact="$(registry_curl --header "$manifest_types" "${trial_api}/manifests/${artifact_digest}")"
@@ -117,7 +117,7 @@ require_digest "$archive_digest" 'the extension archive'
 archive_url="${trial_api}/blobs/${archive_digest}"
 
 archive_file="$(mktemp)"
-registry_curl "$archive_url" > "$archive_file"
+registry_curl "$archive_url" >"$archive_file"
 if ! member="$(tar -tf "$archive_file" | grep -Ex '(\./)?icons/icon\.svg')"; then
 	fail 'The extension archive does not contain icons/icon.svg'
 fi
