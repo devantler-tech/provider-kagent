@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:words argjson nodev nosuid tmpfs
 set -euo pipefail
 
 fail() {
