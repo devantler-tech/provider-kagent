@@ -27,21 +27,26 @@ registry_image=docker.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b
 require_digest "$source_digest" 'the published package'
 require_digest "${registry_image##*@}" 'the registry image'
 
-registry="$(docker run --detach --publish 127.0.0.1::5000 "$registry_image")"
+network="$(docker network create --internal "provider-marketplace-$$")"
+registry=''
 archive_file=''
 cleanup() {
 	local status=$?
 	if [[ -n "$archive_file" ]]; then
 		rm -- "$archive_file" || status=1
 	fi
-	docker stop "$registry" >/dev/null || status=1
-	docker rm --volumes "$registry" >/dev/null || status=1
+	if [[ -n "$registry" ]]; then
+		docker stop "$registry" >/dev/null || status=1
+		docker rm --volumes "$registry" >/dev/null || status=1
+	fi
+	docker network rm "$network" >/dev/null || status=1
 	exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+registry="$(docker run --detach --network "$network" --publish 127.0.0.1::5000 "$registry_image")"
 address="$(docker port "$registry" 5000/tcp)"
 [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || fail 'The registry port must be bound to loopback'
 registry_api="http://${address}/v2"
@@ -71,13 +76,14 @@ runtime_digests="$(jq -er '
 	  end
 ' <<<"$source_index")"
 
-# Share the registry's loopback interface and give Up only its binary and assets.
+# Up needs scratch space for its config and archive. Its only network is the trial registry's.
 docker run --rm --network "container:${registry}" --read-only --cap-drop ALL \
 	--security-opt no-new-privileges \
 	--tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
+	--tmpfs /root/.up:rw,nosuid,nodev,noexec,size=16m \
 	--mount "type=bind,source=${up},target=/up,readonly" \
 	--mount "type=bind,source=${extensions},target=/extensions,readonly" \
-	--entrypoint /up "$registry_image" xpkg append \
+	--entrypoint /bin/sh "$registry_image" -ec '/up config set telemetry.disabled true; exec /up xpkg append "$@"' -- \
 	--extensions-root /extensions --destination "127.0.0.1:5000/${trial_repo}:${version}" \
 	"127.0.0.1:5000/${seed_repo}@${source_digest}"
 
