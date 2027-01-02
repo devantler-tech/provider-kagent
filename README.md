@@ -72,8 +72,7 @@ namespace can run every `Agent` there, with any prompt.
   `crossplane.io/external-name` annotation when you create it. Do not change it later, here or in
   kagent's UI. The provider then changes nothing and reports it until both names are the same again.
 - **Existing schedules.** A schedule that already has that name and Agent is taken over. It keeps
-  its ID and its past runs. To only compare it first, set `spec.managementPolicies: ["Observe"]`:
-  `status.atProvider.differs` then names the fields that differ.
+  its ID and its past runs. [Preview the comparison](#preview-an-existing-schedule) first.
 - **Settings you leave out.** Without `paused`, `timeZone` or `executionTimeout`, a schedule that
   exists keeps the value it has, so a paused one stays paused. A new one runs, in UTC, for at most
   15 minutes.
@@ -93,6 +92,49 @@ reports it. Delete one in kagent's UI.
 
 `kubectl explain schedule.spec.forProvider --api-version=kagent.m.crossplane.io/v1alpha1`
 describes every field.
+
+### Preview an existing schedule
+
+Suppose kagent already has a `morning-report` schedule for the `helper` Agent in `agents`.
+Match its schedule name, Agent and namespace, then use `Observe` to compare your proposed settings
+before giving Crossplane permission to change the schedule. If a Crossplane `Schedule` already
+points to it, set `spec.managementPolicies` on that same resource and keep its name and any
+`crossplane.io/external-name` annotation.
+
+For a schedule with no Crossplane resource yet, save this as `schedule-preview.yaml`.
+
+```yaml
+apiVersion: kagent.m.crossplane.io/v1alpha1
+kind: Schedule
+metadata:
+  name: morning-report
+  namespace: agents
+spec:
+  managementPolicies: ["Observe"]
+  forProvider:
+    agentName: helper
+    cron: "0 7 * * 1-5"
+    timeZone: Europe/Copenhagen
+    prompt: Summarize what happened in the cluster since yesterday.
+    executionTimeout: 1h
+```
+
+Apply the manifest with `kubectl apply -f schedule-preview.yaml`. After the provider reconciles it,
+read the conditions, kagent's schedule ID and the names of the differing fields.
+
+```sh
+kubectl -n agents get schedules.kagent.m.crossplane.io morning-report \
+  -o 'jsonpath=Ready={.status.conditions[?(@.type=="Ready")].status}
+Synced={.status.conditions[?(@.type=="Synced")].status}
+ID={.status.atProvider.id}
+Differs={.status.atProvider.differs[*]}
+'
+```
+
+With `Ready=True`, `Synced=True` and a populated ID, an empty `Differs=` means the declared settings
+match. `Differs=cron` means the cron field differs. Before the first observation, `Ready` and `ID`
+may be blank. A missing match gives `Ready=False` and a blank ID. If `Synced=False`, wait for a
+successful reconciliation before using the comparison.
 
 ## Maintainer and integration help
 
