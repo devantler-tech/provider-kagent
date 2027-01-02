@@ -136,6 +136,32 @@ match. `Differs=cron` means the cron field differs. Before the first observation
 may be blank. A missing match gives `Ready=False` and a blank ID. If `Synced=False`, wait for a
 successful reconciliation before using the comparison.
 
+### Allow updates to the observed schedule
+
+When the preview shows the schedule you want and the differences you intend to apply, give the
+same `Schedule` permission to update it. In GitOps, set `managementPolicies: [Observe, Update]`
+in the existing manifest and reconcile it. For the preview you applied with `kubectl`, run:
+
+```sh
+kubectl -n agents patch schedules.kagent.m.crossplane.io morning-report --type merge \
+  --patch '{"spec":{"managementPolicies":["Observe","Update"]}}'
+```
+
+The provider reconciles the declared fields on the existing schedule, keeping its ID and run
+history. Repeat the preview's status command. Expect the same ID with `Ready=True`, `Synced=True`
+and an empty `Differs=`. With this policy, a missing schedule stays missing and deleting the
+Crossplane resource leaves the schedule in kagent.
+
+To return to read-only observation, set `managementPolicies: [Observe]` again on that resource:
+
+```sh
+kubectl -n agents patch schedules.kagent.m.crossplane.io morning-report --type merge \
+  --patch '{"spec":{"managementPolicies":["Observe"]}}'
+```
+
+For GitOps, make the same change in the manifest. Returning to observation keeps any settings
+already applied in kagent.
+
 ## Maintainer and integration help
 
 [Devantler Tech](https://devantler.tech/about/) maintains this provider. For help connecting kagent
